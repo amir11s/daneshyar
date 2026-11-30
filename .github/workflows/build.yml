@@ -1,0 +1,49 @@
+name: Build daneshyar APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Download Persian fonts (Vazirmatn + Lalezar)
+        run: |
+          DEST="$PWD/app/src/main/assets/www/fonts"
+          mkdir -p "$DEST" /tmp/fonts && cd /tmp/fonts
+          get() { # package  file-pattern  output-name
+            rm -rf package *.tgz
+            if npm pack "$1" --silent >/dev/null && tar -xzf ./*.tgz; then
+              f=$(find package -name "$2" | head -n 1)
+              if [ -n "$f" ]; then cp "$f" "$DEST/$3"; echo "OK  $3"; return 0; fi
+            fi
+            echo "::warning::Font $3 was not downloaded, the app will use the phone font"
+          }
+          get vazirmatn@33.0.3 'Vazirmatn?wght?.woff2' vazirmatn.woff2
+          get @fontsource/lalezar 'lalezar-arabic-400-normal.woff2' lalezar.woff2
+          ls -la "$DEST"
+
+      - name: Build APK
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/daneshyar.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daneshyar
+          path: out/daneshyar.apk
