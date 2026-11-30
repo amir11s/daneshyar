@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ir.daneshyar.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'ir.daneshyar.app'
+        minSdk 24
+        targetSdk 34
+        // هر بار که نسخه جدید می‌سازید versionCode را یکی بالا ببرید
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // کلید ثابت تا نسخه‌های بعدی روی نسخه قبلی نصب شوند و اطلاعات پاک نشود
+        daneshyar {
+            storeFile file('daneshyar.keystore')
+            storePassword 'daneshyar123'
+            keyAlias 'daneshyar'
+            keyPassword 'daneshyar123'
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.daneshyar
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
