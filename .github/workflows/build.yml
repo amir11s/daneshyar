@@ -10,6 +10,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Find project folder
+        run: |
+          find_settings() { find . -name settings.gradle -not -path './.git/*' | awk '{ print length, $0 }' | sort -n | head -n 1 | cut -d' ' -f2-; }
+          s=$(find_settings)
+          if [ -z "$s" ]; then
+            z=$(find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' | head -n 1)
+            if [ -n "$z" ]; then echo "Unzipping $z"; unzip -oq "$z" -d _unzipped; s=$(find_settings); fi
+          fi
+          if [ -z "$s" ]; then
+            echo "::error::settings.gradle was not found. Upload the whole daneshyar project (or daneshyar.zip) to the repository."
+            find . -not -path './.git*' | head -n 100
+            exit 1
+          fi
+          dir=$(dirname "$s")
+          if [ ! -f "$dir/app/build.gradle" ] || [ ! -f "$dir/app/src/main/AndroidManifest.xml" ]; then
+            echo "::error::The app folder is incomplete. Upload daneshyar.zip to the repository without extracting it."
+            find . -not -path './.git*' | head -n 100
+            exit 1
+          fi
+          echo "Project folder: $dir"
+          echo "PROJECT_DIR=$dir" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -19,9 +41,9 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Download Persian fonts (Vazirmatn + Lalezar)
+      - name: Download Persian fonts
         run: |
-          DEST="$PWD/app/src/main/assets/www/fonts"
+          DEST="$GITHUB_WORKSPACE/$PROJECT_DIR/app/src/main/assets/www/fonts"
           mkdir -p "$DEST" /tmp/fonts && cd /tmp/fonts
           get() { # package  file-pattern  output-name
             rm -rf package *.tgz
@@ -31,17 +53,25 @@ jobs:
             fi
             echo "::warning::Font $3 was not downloaded, the app will use the phone font"
           }
-          get vazirmatn@33.0.3 'Vazirmatn?wght?.woff2' vazirmatn.woff2
-          get @fontsource/lalezar 'lalezar-arabic-400-normal.woff2' lalezar.woff2
+          # نسخه اول پروژه فونت‌های دیگری دارد؛ بر اساس style.css انتخاب می‌شود
+          if grep -q 'fonts/vazirmatn' "$DEST/../style.css"; then
+            get vazirmatn@33.0.3 'Vazirmatn?wght?.woff2' vazirmatn.woff2
+            get @fontsource/lalezar 'lalezar-arabic-400-normal.woff2' lalezar.woff2
+          else
+            get shabnam-font 'Shabnam.woff2' body.woff2
+            get shabnam-font 'Shabnam-Bold.woff2' body-bold.woff2
+            get @fontsource/baloo-bhaijaan-2 'baloo-bhaijaan-2-arabic-700-normal.woff2' title.woff2
+          fi
           ls -la "$DEST"
 
       - name: Build APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/daneshyar.apk
+          cp "$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk" out/daneshyar.apk
 
       - uses: actions/upload-artifact@v4
         with:
